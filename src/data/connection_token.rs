@@ -1,7 +1,7 @@
-use chacha20poly1305::XChaCha20Poly1305;
-use chacha20poly1305::aead::{AeadCore, AeadMutInPlace, KeyInit, OsRng};
+use chacha20poly1305::aead::{Generate, Key, KeyInit};
+use chacha20poly1305::{AeadInOut, XChaCha20Poly1305, XNonce};
 use deku::prelude::*;
-use rand_core::{CryptoRng, RngCore};
+use rand::CryptoRng;
 use serde::Serialize;
 use serde_with::{base64::Base64, serde_as};
 use std::mem::size_of;
@@ -20,19 +20,19 @@ const TOKEN_VERSION: u32 = 2;
 #[derive(Debug, Serialize)]
 struct EncryptionKeys {
     #[serde_as(as = "Base64")]
-    client_to_server: chacha20poly1305::Key,
+    client_to_server: Key<XChaCha20Poly1305>,
     #[serde_as(as = "Base64")]
-    server_to_client: chacha20poly1305::Key,
+    server_to_client: Key<XChaCha20Poly1305>,
 }
 
 impl EncryptionKeys {
-    fn generate<R>(rng: R) -> Self
+    fn generate<R>(rng: &mut R) -> Self
     where
-        R: CryptoRng + RngCore + Copy,
+        R: CryptoRng + ?Sized,
     {
         Self {
-            client_to_server: XChaCha20Poly1305::generate_key(rng),
-            server_to_client: XChaCha20Poly1305::generate_key(rng),
+            client_to_server: Key::<XChaCha20Poly1305>::generate_from_rng(rng),
+            server_to_client: Key::<XChaCha20Poly1305>::generate_from_rng(rng),
         }
     }
 }
@@ -53,7 +53,7 @@ struct AdditionalTokenData {
 pub struct ConnectionToken<'a> {
     token_version: u32,
     #[serde_as(as = "Base64")]
-    token_nonce: chacha20poly1305::XNonce,
+    token_nonce: XNonce,
     creation_timestamp: u64,
     expire_timestamp: u64,
     encryption_keys: EncryptionKeys,
@@ -63,15 +63,19 @@ pub struct ConnectionToken<'a> {
 }
 
 impl<'a> ConnectionToken<'a> {
-    pub fn generate(
+    pub fn generate<R>(
+        rng: &mut R,
         token_key: &chacha20poly1305::Key,
         duration: Duration,
         server_address: ServerAddress<'a>,
         private_token: PrivateConnectionToken,
-    ) -> Result<Self> {
+    ) -> Result<Self>
+    where
+        R: CryptoRng + ?Sized,
+    {
         let timestamp = SystemTime::now().duration_since(UNIX_EPOCH)?;
 
-        let encryption_keys = EncryptionKeys::generate(OsRng);
+        let encryption_keys = EncryptionKeys::generate(rng);
 
         let expire_timestamp = timestamp + duration;
 
@@ -84,12 +88,12 @@ impl<'a> ConnectionToken<'a> {
 
         let additional_data_bytes = additional_data.to_bytes()?;
 
-        let nonce = XChaCha20Poly1305::generate_nonce(OsRng);
+        let nonce = XNonce::generate_from_rng(rng);
 
         let mut private_token_bytes = private_token.to_bytes()?;
         private_token_bytes.resize(private_token_bytes.len() + XCHACHA20POLY1305_IETF_ABYTES, 0);
 
-        let mut cipher = XChaCha20Poly1305::new(token_key);
+        let cipher = XChaCha20Poly1305::new(token_key);
         cipher.encrypt_in_place(
             &nonce,
             additional_data_bytes.as_slice(),

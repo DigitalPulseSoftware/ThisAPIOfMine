@@ -3,7 +3,7 @@ use std::ops::Deref;
 
 use actix_web::web::BytesMut;
 use base64::prelude::*;
-use rand_core::{CryptoRng, RngCore};
+use rand::CryptoRng;
 use serde::Serialize;
 use tokio_postgres::types::{Format, IsNull, ToSql, Type};
 
@@ -14,9 +14,9 @@ use crate::errors::Result;
 pub struct Token(Box<str>);
 
 impl Token {
-    pub fn generate<R>(mut rng: R) -> Result<Self>
+    pub fn generate<R>(rng: &mut R) -> Result<Self>
     where
-        R: CryptoRng + RngCore,
+        R: CryptoRng + ?Sized,
     {
         let mut key = [0u8; 32];
         rng.try_fill_bytes(&mut key)?;

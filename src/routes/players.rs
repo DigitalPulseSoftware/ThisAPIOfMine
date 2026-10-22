@@ -1,7 +1,6 @@
 use actix_web::{HttpResponse, Responder, post, web};
 use deadpool_postgres::tokio_postgres::types::Type;
 
-use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -76,7 +75,9 @@ async fn create(
         )
         .await?;
 
-    let Ok(token) = Token::generate(OsRng) else {
+    let mut rng = rand::rng();
+
+    let Ok(token) = Token::generate(&mut rng) else {
         return Err(RouteError::ServerError(
             ErrorCause::Internal,
             ServerErrorCode::TokenGenerationFailed,

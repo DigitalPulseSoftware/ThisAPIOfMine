@@ -2,6 +2,7 @@ use actix_web::body::BoxBody;
 use actix_web::http::StatusCode;
 use actix_web::{HttpResponse, HttpResponseBuilder, ResponseError};
 use serde::Serialize;
+use std::array::TryFromSliceError;
 use std::fmt;
 
 use super::codes::{GeneralErrorCode, ServerErrorCode};
@@ -90,7 +91,13 @@ macro_rules! error_from {
     };
 }
 
-error_from! { transform_io rand_core::Error, RouteError }
+error_from! { transform TryFromSliceError, RouteError, |value| {
+    RouteError::ServerError(
+        ErrorCause::Internal,
+        ServerErrorCode::External(value.to_string())
+    )
+} }
+
 error_from! { transform std::io::Error, RouteError, |value| {
     RouteError::ServerError(
         ErrorCause::Internal,

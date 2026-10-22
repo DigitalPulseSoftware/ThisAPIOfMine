@@ -55,8 +55,7 @@ async fn game_connect(
     let uuid: Uuid = player_result.try_get(0)?;
     let nickname: String = player_result.try_get(1)?;
 
-    let permissions: Vec<String>;
-    if !is_dev {
+    let permissions = if !is_dev {
         let get_player_permissions = pg_client
             .prepare_typed_cached(
                 "SELECT permission FROM player_permissions WHERE player_id = $1",
@@ -64,15 +63,15 @@ async fn game_connect(
             )
             .await?;
 
-        permissions = pg_client
+        pg_client
             .query_raw(&get_player_permissions, &[&player_id])
             .await?
             .map(|row: Result<Row, tokio_postgres::Error>| row.and_then(|row| row.try_get(0)))
             .try_collect()
-            .await?;
+            .await?
     } else {
-        permissions = vec!["admin".into(), "dev".into()];
-    }
+        vec!["admin".into(), "dev".into()]
+    };
 
     let player_data = PlayerData::new(uuid, nickname, permissions);
 
@@ -101,14 +100,17 @@ async fn game_connect(
     };
 
     // force connection token key to be zero in dev mode to ensure it can't be used to connect to a regular server
-    let connection_token_key = chacha20poly1305::Key::from_slice(if !is_dev {
+    let connection_token_key = chacha20poly1305::Key::try_from(if !is_dev {
         &config.connection_token_key
     } else {
         DEV_TOKEN
-    });
+    })?;
+
+    let mut rng = rand::rng();
 
     let token = ConnectionToken::generate(
-        connection_token_key,
+        &mut rng,
+        &connection_token_key,
         config.connection_token_duration,
         server_address,
         private_token,
