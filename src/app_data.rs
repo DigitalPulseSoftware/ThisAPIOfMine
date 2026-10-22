@@ -1,10 +1,10 @@
-use cached::TimedCache;
+use cached::TtlCache;
 use tokio::sync::Mutex;
 
 use crate::fetcher::Fetcher;
 use crate::routes::version::CachedReleased;
 
 pub struct AppData {
-    pub cache: Mutex<TimedCache<&'static str, CachedReleased>>,
+    pub cache: Mutex<TtlCache<&'static str, CachedReleased>>,
     pub fetcher: Fetcher,
 }

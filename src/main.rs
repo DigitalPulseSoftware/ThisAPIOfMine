@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use actix_governor::{Governor, GovernorConfig, GovernorConfigBuilder};
 use actix_web::{App, HttpServer, middleware, web};
-use cached::TimedCache;
+use cached::TtlCache;
 use confy::ConfyError;
 use tokio::sync::Mutex;
 use tokio_postgres::NoTls;
@@ -96,7 +96,7 @@ async fn main() -> Result<(), std::io::Error> {
     let bind_address = format!("{}:{}", config.listen_address, config.listen_port);
 
     let data_config = web::Data::new(AppData {
-        cache: Mutex::new(TimedCache::with_lifespan(config.cache_lifespan)), // 5min
+        cache: Mutex::new(TtlCache::new(config.cache_lifespan)), // 5min
         fetcher,
     });
     let config = web::Data::new(config);

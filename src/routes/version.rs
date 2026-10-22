@@ -1,6 +1,6 @@
 use actix_web::{HttpResponse, Responder};
 use actix_web::{get, web};
-use cached::CachedAsync;
+use cached::CachedGetOrSetAsync;
 use serde::Deserialize;
 
 use crate::app_data::AppData;
@@ -32,7 +32,7 @@ async fn game_version(
 
     // TODO: remove .cloned
     let results_updater_release = cache
-        .try_get_or_set_with("latest_updater_release", || async {
+        .async_cache_try_get_or_set_with("latest_updater_release", || async {
             fetcher
                 .get_latest_updater_release()
                 .await
@@ -49,7 +49,7 @@ async fn game_version(
 
     // TODO: remove .cloned
     let results_game_release = cache
-        .try_get_or_set_with("latest_game_releases", || async {
+        .async_cache_try_get_or_set_with_mut("latest_game_releases", || async {
             fetcher
                 .get_latest_game_releases()
                 .await
