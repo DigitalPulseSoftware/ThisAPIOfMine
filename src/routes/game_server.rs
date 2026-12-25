@@ -35,7 +35,7 @@ fn validate_token(
 
     let token = decode::<GameDataToken>(
         jwt,
-        &DecodingKey::from_secret(config.game_api_secret.unsecure().as_bytes()),
+        &DecodingKey::from_secret(config.game_api_secret.unsecure().as_bytes())?,
         &validation,
     )
     .map_err(|err| {
@@ -89,12 +89,12 @@ async fn refresh_access_token(
     let access_token_jwt = jsonwebtoken::encode(
         &Header::default(),
         &access_token,
-        &EncodingKey::from_secret(config.game_api_secret.unsecure().as_bytes()),
+        &EncodingKey::from_secret(config.game_api_secret.unsecure().as_bytes())?,
     )?;
     let refresh_token_jwt = jsonwebtoken::encode(
         &Header::default(),
         &refresh_token,
-        &EncodingKey::from_secret(config.game_api_secret.unsecure().as_bytes()),
+        &EncodingKey::from_secret(config.game_api_secret.unsecure().as_bytes())?,
     )?;
 
     Ok(HttpResponse::Ok().json(RefreshTokenResponse {

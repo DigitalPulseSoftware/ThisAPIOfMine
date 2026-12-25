@@ -84,7 +84,7 @@ async fn game_connect(
     let refresh_token_jwt = jsonwebtoken::encode(
         &Header::default(),
         &refresh_token,
-        &EncodingKey::from_secret(config.game_api_secret.unsecure().as_bytes()),
+        &EncodingKey::from_secret(config.game_api_secret.unsecure().as_bytes())?,
     )?;
 
     let private_token = PrivateConnectionToken::new(
